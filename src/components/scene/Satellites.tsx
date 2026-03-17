@@ -13,10 +13,7 @@ import {
   setInclinationsArray,
   getInclinationsArray,
   setFullCatalog,
-  setRAANArray,
-  setISLCapableArray,
 } from '@/lib/satellites/satellite-store';
-import { computeISLArrays } from '@/lib/satellites/isl-capability';
 import { useAppStore } from '@/stores/app-store';
 import { useTelemetryStore } from '@/stores/telemetry-store';
 import { DISH_POS, azElToDirection } from '@/lib/utils/dish-frame';
@@ -26,11 +23,7 @@ import type { SatRec } from '@/lib/satellites/propagator';
 const MAX_STEER_COS = Math.cos((MAX_STEERING_DEG * Math.PI) / 180);
 
 const NUM_BATCHES = 6;
-const DIM_BLUE = new THREE.Color('#6699ff');     // 53° main shell
-const DIM_ORANGE = new THREE.Color('#ff8844');   // 43° shell
-const DIM_YELLOW = new THREE.Color('#eecc22');   // 33° shell — warm gold, distinct from green
-const DIM_GREEN = new THREE.Color('#22ddbb');    // 70° shell — teal-green, well away from yellow
-const DIM_RED = new THREE.Color('#ff4466');      // 97.6° polar shell
+const DIM_KDA = new THREE.Color('#00bbff');      // KDA satellite color
 const CONE_COLOR = new THREE.Color('#dd55ff');
 const BRIGHT_COLOR = new THREE.Color('#ff3366');
 
@@ -38,19 +31,14 @@ const MIN_OPERATIONAL_ALT = MIN_OPERATIONAL_ALT_KM;
 const MAX_OPERATIONAL_ALT = MAX_OPERATIONAL_ALT_KM;
 const COLOR_UPDATE_INTERVAL_MS = 100;
 
-// Pre-allocate max constellation size to avoid mesh recreation
-const MAX_SATELLITES = 10000;
+// Pre-allocate for KDA constellation (small, with headroom for expansion)
+const MAX_SATELLITES = 50;
 
 const tempObject = new THREE.Object3D();
 
-// Map orbital inclination to a shell color. NaN falls through to the
-// default (DIM_BLUE / 53-deg shell) since NaN fails all >= comparisons.
-function getDimColor(inclination: number): THREE.Color {
-  if (inclination >= 80) return DIM_RED;      // 97.6° polar
-  if (inclination >= 60) return DIM_GREEN;    // 70° shell
-  if (inclination >= 48) return DIM_BLUE;     // 53° main shell
-  if (inclination >= 38) return DIM_ORANGE;   // 43° shell
-  return DIM_YELLOW;                          // 33° shell
+// Single color for all KDA satellites
+function getDimColor(_inclination: number): THREE.Color {
+  return DIM_KDA;
 }
 
 export default function Satellites() {
@@ -135,12 +123,6 @@ export default function Satellites() {
     }
     setFullCatalog(totalCount, allInclinations, allAltitudes, allLaunchYears);
 
-    // Compute ISL capability and RAAN for the full catalog
-    const tleLines2 = tleData.map((t) => t.line2);
-    const { raanArray: fullRaans, islCapableArray: fullIsl } = computeISLArrays(
-      tleLines2, allInclinations, allLaunchYears, totalCount,
-    );
-
     let filteredTle = tleData;
     let filteredSatrecs = allSatrecs;
 
@@ -177,19 +159,6 @@ export default function Satellites() {
       inclinations[i] = isNaN(inc) ? 53 : inc;
     }
     setInclinationsArray(inclinations);
-
-    // Build RAAN + ISL arrays for the filtered set
-    const filteredLines2 = filteredTle.map((t) => t.line2);
-    const filteredLaunchYears = new Uint16Array(count);
-    for (let i = 0; i < count; i++) {
-      const yy = parseInt(filteredTle[i].line1.substring(9, 11), 10);
-      filteredLaunchYears[i] = isNaN(yy) ? 0 : (yy >= 57 ? 1900 + yy : 2000 + yy);
-    }
-    const { raanArray: filteredRaans, islCapableArray: filteredIsl } = computeISLArrays(
-      filteredLines2, inclinations, filteredLaunchYears, count,
-    );
-    setRAANArray(filteredRaans);
-    setISLCapableArray(filteredIsl);
 
     // Initial propagation
     propagateBatch(filteredSatrecs, now, 0, count, posArr);

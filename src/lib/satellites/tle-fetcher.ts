@@ -10,10 +10,11 @@ export interface TLEData {
 }
 
 const CELESTRAK_URL =
-  'https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle';
+  'https://celestrak.org/NORAD/elements/gp.php?NAME=ARVAKER&FORMAT=tle';
 
 /**
  * Fetch TLE data from CelesTrak and parse into structured objects.
+ * Fetches KDA N3X constellation satellites (ARVAKER 1, 2, 3).
  */
 export async function fetchTLEData(): Promise<TLEData[]> {
   const response = await fetch(CELESTRAK_URL);

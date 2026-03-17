@@ -9,8 +9,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Starlink Mission Control",
-  description: "Real-time Starlink satellite constellation visualization",
+  title: "KDA Mission Control",
+  description: "Real-time Kongsberg Defence & Aerospace satellite visualization",
 };
 
 export default function RootLayout({

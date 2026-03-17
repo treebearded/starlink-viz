@@ -1,15 +1,10 @@
 'use client';
 
 const ITEMS: { color: string; label: string; desc: string; opacity?: number }[] = [
-  { color: '#eecc22', label: '33° shell', desc: 'Low-latitude coverage' },
-  { color: '#ff8844', label: '43° shell', desc: 'Mid-latitude coverage' },
-  { color: '#6699ff', label: '53° shell', desc: 'Standard coverage orbits' },
-  { color: '#22ddbb', label: '70° shell', desc: 'High-latitude coverage' },
-  { color: '#ff4466', label: '97.6° polar', desc: 'Sun-synchronous polar orbits' },
-  { color: '#dd55ff', label: 'In steering cone', desc: 'Satellite visible from dish' },
-  { color: '#ff3366', label: 'Connected', desc: 'Actively serving your dish' },
-  { color: '#ff9933', label: 'Gateway', desc: 'Operational ground station' },
-  { color: '#ff9933', label: 'Planned GW', desc: 'Approved or under construction', opacity: 0.35 },
+  { color: '#00bbff', label: 'KDA satellite', desc: 'N3X constellation (ARVAKER)' },
+  { color: '#dd55ff', label: 'In view cone', desc: 'Satellite visible from observer' },
+  { color: '#ff3366', label: 'Connected', desc: 'Nearest visible satellite' },
+  { color: '#ff9933', label: 'KSAT station', desc: 'Ground station' },
   { color: '#44ff44', label: 'GPS', desc: 'Navigation constellation (MEO)' },
 ];
 
