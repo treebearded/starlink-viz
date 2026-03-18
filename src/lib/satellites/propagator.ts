@@ -46,6 +46,28 @@ export function initSatelliteRecords(tleData: TLEData[]): SatRec[] {
 }
 
 /**
+ * Propagate a single satellite and return its unit-sphere cartesian position.
+ * Returns null on propagation failure.
+ */
+export function propagateCartesian(satrec: SatRec, date: Date): { x: number; y: number; z: number } | null {
+  try {
+    const result = satellite.propagate(satrec, date);
+    if (!result?.position || typeof result.position === 'boolean') return null;
+    const posEci = result.position as satellite.EciVec3<number>;
+    const gmst = satellite.gstime(date);
+    const gd = satellite.eciToGeodetic(posEci, gmst);
+    const radius = 1 + gd.height / 6371;
+    return {
+      x: radius * Math.cos(gd.latitude) * Math.cos(gd.longitude),
+      y: radius * Math.sin(gd.latitude),
+      z: -radius * Math.cos(gd.latitude) * Math.sin(gd.longitude),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Propagate a batch of satellites and write positions to a Float32Array.
  *
  * @param satrecs Array of all satrec objects

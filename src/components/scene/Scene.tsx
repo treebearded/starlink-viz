@@ -6,8 +6,10 @@ import Globe from './Globe';
 import Atmosphere from './Atmosphere';
 import SceneSetup from './SceneSetup';
 import Satellites from './Satellites';
+import SatelliteTrails from './SatelliteTrails';
 import DishMarker from './DishMarker';
 import GroundStations from './GroundStations';
+import GroundStationLinks from './GroundStationLinks';
 import ConnectionBeam from './ConnectionBeam';
 import SatelliteTooltip from './SatelliteTooltip';
 import GpsSatellites from './GpsSatellites';
@@ -27,9 +29,11 @@ export default function Scene() {
       <Sun />
       <Moon />
       <Satellites />
+      <SatelliteTrails />
       <GpsSatellites />
       <DishMarker />
       <GroundStations />
+      <GroundStationLinks />
       <ConnectionBeam />
       <SatelliteTooltip />
       <SceneSetup />

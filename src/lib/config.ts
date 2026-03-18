@@ -28,6 +28,9 @@ export const SHELL_ALT_BANDS: { minInc: number; maxInc: number; minAlt: number; 
   { minInc: 0, maxInc: 180, minAlt: 400, maxAlt: 700 },  // SSO — covers all KDA satellites
 ];
 
+/** Minimum ground station elevation for satellite visibility (degrees) */
+export const MIN_GS_ELEVATION_DEG = 5;
+
 /** Check if a satellite is at operational altitude */
 export function isOperationalAltitude(_inclination: number, altitudeKm: number): boolean {
   return altitudeKm >= MIN_OPERATIONAL_ALT_KM && altitudeKm <= MAX_OPERATIONAL_ALT_KM;

@@ -1,9 +1,7 @@
 'use client';
 
 import { useAppStore } from '@/stores/app-store';
-import StatusBar from './StatusBar';
-import SatelliteInfoPanel from './SatelliteInfoPanel';
-import TelemetryPanel from './TelemetryPanel';
+import ConstellationPanel from './ConstellationPanel';
 import HandoffPanel from './HandoffPanel';
 import EventLog from './EventLog';
 import ViewControls from './ViewControls';
@@ -44,13 +42,9 @@ export default function HudContainer() {
       {/* Use CSS visibility to hide HUD without unmounting, preserving component state */}
       <div className={hudVisible ? '' : 'invisible'}>
 
-        {/* Top-left: Status + Telemetry + Satellite Link + Handoff stacked */}
+        {/* Top-left: Constellation overview + Network info stacked */}
         <div className="absolute top-4 left-4 md:top-6 md:left-6 pointer-events-auto space-y-2">
-          <StatusBar />
-          <div className="hidden md:block">
-            <TelemetryPanel />
-          </div>
-          <SatelliteInfoPanel />
+          <ConstellationPanel />
           <HandoffPanel />
         </div>
 
