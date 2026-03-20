@@ -7,6 +7,7 @@ import Atmosphere from './Atmosphere';
 import SceneSetup from './SceneSetup';
 import Satellites from './Satellites';
 import SatelliteTrails from './SatelliteTrails';
+import ScannerSwath from './ScannerSwath';
 import DishMarker from './DishMarker';
 import GroundStations from './GroundStations';
 import GroundStationLinks from './GroundStationLinks';
@@ -30,6 +31,7 @@ export default function Scene() {
       <Moon />
       <Satellites />
       <SatelliteTrails />
+      <ScannerSwath />
       <GpsSatellites />
       <DishMarker />
       <GroundStations />

@@ -22,7 +22,7 @@ import type { SatRec } from '@/lib/satellites/propagator';
 
 const MAX_STEER_COS = Math.cos((MAX_STEERING_DEG * Math.PI) / 180);
 
-const NUM_BATCHES = 6;
+const NUM_BATCHES = 1;
 const DIM_KDA = new THREE.Color('#00bbff');      // KDA satellite color
 const CONE_COLOR = new THREE.Color('#dd55ff');
 const BRIGHT_COLOR = new THREE.Color('#ff3366');
