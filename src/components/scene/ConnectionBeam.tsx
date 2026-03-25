@@ -18,7 +18,7 @@ function degToRad(deg: number): number {
 
 const DISH_VEC = new THREE.Vector3(DISH_POS.x, DISH_POS.y, DISH_POS.z);
 
-const PARTICLE_COUNT = 60;
+const PARTICLE_COUNT = 84;
 const BEAM_SEGMENTS = 50;
 const BEAM_VERTS = BEAM_SEGMENTS + 1;
 
@@ -62,6 +62,7 @@ function findNearestGS3D(satPos: THREE.Vector3): THREE.Vector3 {
   if (lastGSIndex >= 0 && nearestIdx !== lastGSIndex) {
     const currentDist = satPos.distanceToSquared(gsPositions[lastGSIndex]);
     if (minDist > currentDist * 0.95) {
+      setConnectedGroundStation(GROUND_STATIONS[lastGSIndex].name);
       return gsPositions[lastGSIndex]; // keep current — not meaningfully closer
     }
   }
@@ -70,21 +71,31 @@ function findNearestGS3D(satPos: THREE.Vector3): THREE.Vector3 {
     const prevName = lastGSIndex >= 0 ? GROUND_STATIONS[lastGSIndex].name : null;
     lastGSIndex = nearestIdx;
     const newName = GROUND_STATIONS[nearestIdx].name;
-    setConnectedGroundStation(newName);
 
-    // Log a latency-delta event so the user sees the impact of the switch
+    // Log gateway connect events for collected-data accounting.
+    const tel = useTelemetryStore.getState();
     if (prevName) {
       const newLatency = computeGeometricLatency(DISH_VEC, satPos, gsPositions[nearestIdx]);
       const delta = newLatency - lastComputedLatencyMs;
       const sign = delta >= 0 ? '+' : '';
       lastComputedLatencyMs = newLatency;
 
-      useTelemetryStore.getState().addEvent({
+      tel.addEvent({
         timestamp: Date.now(),
         message: `Gateway switch: ${prevName} \u2192 ${newName} (${sign}${Math.round(delta)}ms)`,
         type: 'warning',
       });
+    } else {
+      tel.addEvent({
+        timestamp: Date.now(),
+        message: `Gateway link: ${newName}`,
+        type: 'success',
+      });
     }
+  }
+
+  if (lastGSIndex >= 0) {
+    setConnectedGroundStation(GROUND_STATIONS[lastGSIndex].name);
   }
   return nearest;
 }
@@ -217,6 +228,11 @@ export default function ConnectionBeam() {
   const connectedSatelliteIndex = useAppStore((s) => s.connectedSatelliteIndex);
   const setConnectedSatellite = useAppStore((s) => s.setConnectedSatellite);
 
+  // Fresh gateway pick per serving satellite; otherwise lastGSIndex can match and never emit connect stats.
+  useEffect(() => {
+    lastGSIndex = -1;
+  }, [connectedSatelliteIndex]);
+
   const beamLine = useMemo(() => {
     const posArray = new Float32Array(BEAM_VERTS * 3);
     const geo = new THREE.BufferGeometry();
@@ -234,11 +250,16 @@ export default function ConnectionBeam() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
     const mat = new THREE.LineBasicMaterial({
-      color: new THREE.Color('#ff9933'),
-      transparent: true, opacity: 0.8,
-      blending: THREE.AdditiveBlending, depthWrite: false,
+      color: new THREE.Color('#ffb347'),
+      transparent: true, opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
     });
-    return new THREE.Line(geo, mat);
+    const line = new THREE.Line(geo, mat);
+    line.renderOrder = 30;
+    return line;
   }, []);
 
   const particles = useMemo(() => {
@@ -256,11 +277,19 @@ export default function ConnectionBeam() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PARTICLE_COUNT * 3), 3));
     const mat = new THREE.PointsMaterial({
-      color: new THREE.Color('#ff9933'), size: 0.006,
-      transparent: true, opacity: 0.7,
-      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+      color: new THREE.Color('#ffd27a'),
+      size: 0.014,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      sizeAttenuation: true,
+      toneMapped: false,
     });
-    return new THREE.Points(geo, mat);
+    const pts = new THREE.Points(geo, mat);
+    pts.renderOrder = 31;
+    return pts;
   }, []);
 
   const particleTRef = useRef(new Float32Array(PARTICLE_COUNT));
@@ -339,7 +368,6 @@ export default function ConnectionBeam() {
     if (!positions) return;
 
     const now = performance.now();
-    const appState = useAppStore.getState();
     const dishVec: THREE.Vector3 = DISH_VEC;
 
     // Update satellite selection every 500ms
@@ -370,9 +398,12 @@ export default function ConnectionBeam() {
       }
     }
 
-    // Render beams
-    const currentIdx = appState.connectedSatelliteIndex;
-    if (currentIdx === null) return;
+    // Render beams (read store here so a same-frame setConnectedSatellite is visible).
+    const currentIdx = useAppStore.getState().connectedSatelliteIndex;
+    if (currentIdx === null) {
+      setConnectedGroundStation(null);
+      return;
+    }
 
     const pi = currentIdx * 3;
     _satPos.set(positions[pi], positions[pi + 1], positions[pi + 2]);
@@ -419,14 +450,15 @@ export default function ConnectionBeam() {
     const gsPosAttr = gsBeamLine.geometry.getAttribute('position') as THREE.BufferAttribute;
     writeCurvePoints(_satPos, gsVec, 1.2, gsPosAttr.array as Float32Array, BEAM_SEGMENTS);
     gsPosAttr.needsUpdate = true;
-    (gsBeamLine.material as THREE.LineBasicMaterial).opacity = 0.6 * opacity;
+    const pulse = 0.75 + 0.25 * Math.sin(now * 0.012);
+    (gsBeamLine.material as THREE.LineBasicMaterial).opacity = 1.0 * opacity * pulse;
 
     // Downlink particles (orange)
     const gsTValues = gsParticleTRef.current;
     const gsParticlePosAttr = gsParticles.geometry.getAttribute('position') as THREE.BufferAttribute;
     const gsParticleArray = gsParticlePosAttr.array as Float32Array;
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      gsTValues[i] = (gsTValues[i] + delta * 0.5) % 1.0;
+      gsTValues[i] = (gsTValues[i] + delta * 1.45) % 1.0;
       const t = gsTValues[i];
       const omt = 1 - t;
       const pIdx = i * 3;
@@ -435,7 +467,7 @@ export default function ConnectionBeam() {
       gsParticleArray[pIdx + 2] = omt * omt * _satPos.z + 2 * omt * t * _control.z + t * t * gsVec.z;
     }
     gsParticlePosAttr.needsUpdate = true;
-    (gsParticles.material as THREE.PointsMaterial).opacity = 0.7 * opacity;
+    (gsParticles.material as THREE.PointsMaterial).opacity = 1.0 * opacity;
 
     // Compute geometry-based latency every 1s (bent-pipe: dish → sat → GS).
     if (now - lastLatencyRef.current > 1000) {

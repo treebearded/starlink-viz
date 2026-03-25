@@ -39,11 +39,18 @@ interface TelemetryState {
   events: EventLogEntry[];
   /** Geometric latency (ms) computed from satellite + gateway positions via speed of light */
   geometricLatency: number | null;
+  /** Demo: each satellite→gateway connect (initial link or gateway switch). */
+  simulatedGatewayConnectCount: number;
+  /** Demo: sum of random per-connect payloads (MB). */
+  simulatedCollectedDataMb: number;
+  lastSimulatedGatewayConnectAt: number | null;
 
   updateStatus: (status: DishStatus) => void;
   addEvent: (entry: EventLogEntry) => void;
   pushHistory: (values: { ping: number; downlink: number; uplink: number; snr: number }) => void;
   setGeometricLatency: (ms: number) => void;
+  /** Adds a random 50–100 MB chunk and bumps connect count (HUD “Collected data”). */
+  recordSimulatedGatewayConnect: () => void;
 }
 
 function pushToRing(arr: number[], value: number): number[] {
@@ -64,9 +71,22 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   },
   events: [],
   geometricLatency: null,
+  simulatedGatewayConnectCount: 0,
+  simulatedCollectedDataMb: 0,
+  lastSimulatedGatewayConnectAt: null,
 
   updateStatus: (status) => set({ dishStatus: status }),
   setGeometricLatency: (ms) => set({ geometricLatency: ms }),
+
+  recordSimulatedGatewayConnect: () =>
+    set((state) => {
+      const chunkMb = (500 + Math.floor(Math.random() * 501)) / 10;
+      return {
+        simulatedGatewayConnectCount: state.simulatedGatewayConnectCount + 1,
+        simulatedCollectedDataMb: state.simulatedCollectedDataMb + chunkMb,
+        lastSimulatedGatewayConnectAt: Date.now(),
+      };
+    }),
 
   addEvent: (entry) =>
     set((state) => ({

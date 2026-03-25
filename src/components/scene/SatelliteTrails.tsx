@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSatrecs, getSatelliteCount } from '@/lib/satellites/satellite-store';
 import { propagateCartesian } from '@/lib/satellites/propagator';
+import { getSimulationNowMs } from '@/lib/sim-time';
 
 /** Number of points per trail line */
 const TRAIL_POINTS = 100;
@@ -59,7 +60,7 @@ export default function SatelliteTrails() {
     const count = getSatelliteCount();
     if (count === 0 || satrecs.length === 0) return;
 
-    const currentMs = Date.now();
+    const currentMs = getSimulationNowMs();
     const numTrails = Math.min(count, MAX_TRAIL_SATS);
 
     for (let s = 0; s < numTrails; s++) {

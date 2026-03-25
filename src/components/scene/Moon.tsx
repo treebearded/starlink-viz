@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { getMoonDirection } from '@/lib/utils/astronomy';
+import { getSimulationDate } from '@/lib/sim-time';
 
 const MOON_DISTANCE = 15;
 const UPDATE_INTERVAL = 2; // seconds
@@ -42,7 +43,7 @@ const moonGlowFragmentShader = `
 export default function Moon() {
   const moonRef = useRef<THREE.Group>(null);
   const elapsedRef = useRef(0);
-  const moonDirRef = useRef(getMoonDirection(new Date()));
+  const moonDirRef = useRef(getMoonDirection(getSimulationDate()));
 
   const moonTexture = useTexture('/textures/moon.jpg');
 
@@ -57,7 +58,7 @@ export default function Moon() {
     elapsedRef.current += delta;
     if (elapsedRef.current >= UPDATE_INTERVAL) {
       elapsedRef.current = 0;
-      moonDirRef.current = getMoonDirection(new Date());
+      moonDirRef.current = getMoonDirection(getSimulationDate());
     }
 
     if (moonRef.current) {

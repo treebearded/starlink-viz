@@ -19,6 +19,9 @@ import { useTelemetryStore } from '@/stores/telemetry-store';
 import { DISH_POS, azElToDirection } from '@/lib/utils/dish-frame';
 import { MAX_STEERING_DEG, EARTH_RADIUS_KM, MIN_OPERATIONAL_ALT_KM, MAX_OPERATIONAL_ALT_KM, isOperationalAltitude } from '@/lib/config';
 import type { SatRec } from '@/lib/satellites/propagator';
+import { getSimulationDate } from '@/lib/sim-time';
+import { GROUND_STATIONS } from '@/lib/satellites/ground-stations';
+import { geodeticToCartesian } from '@/lib/utils/coordinates';
 
 const MAX_STEER_COS = Math.cos((MAX_STEERING_DEG * Math.PI) / 180);
 
@@ -36,6 +39,50 @@ const MAX_SATELLITES = 50;
 
 const tempObject = new THREE.Object3D();
 
+/** Operational KSAT sites on the unit globe (same idea as ConnectionBeam routing). */
+const OPERATIONAL_GS: { x: number; y: number; z: number }[] = GROUND_STATIONS.filter((gs) => gs.status !== 'planned').map(
+  (gs) => {
+    const { x, y, z } = geodeticToCartesian((gs.lat * Math.PI) / 180, (gs.lon * Math.PI) / 180, 0, 1);
+    return { x, y, z };
+  }
+);
+
+/** Minimum elevation at the gateway for a bent-pipe path to count as "established" (not just any site barely seeing the sat). */
+const MIN_GATEWAY_ELEV_DEG = 8;
+const MIN_GATEWAY_ELEV_SIN = Math.sin((MIN_GATEWAY_ELEV_DEG * Math.PI) / 180);
+
+/**
+ * True when the satellite would plausibly downlink through its nearest operational
+ * gateway: same nearest-KSAT choice as the orange beam, plus a minimum elevation
+ * mask at that site. (Checking "any" global station made LEO sats almost always red.)
+ */
+function hasEstablishedGatewayDownlink(sx: number, sy: number, sz: number): boolean {
+  if (OPERATIONAL_GS.length === 0) return false;
+  let gx = 0;
+  let gy = 0;
+  let gz = 0;
+  let bestD2 = Infinity;
+  for (const g of OPERATIONAL_GS) {
+    const dx = sx - g.x;
+    const dy = sy - g.y;
+    const dz = sz - g.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      gx = g.x;
+      gy = g.y;
+      gz = g.z;
+    }
+  }
+  const vx = sx - gx;
+  const vy = sy - gy;
+  const vz = sz - gz;
+  const len = Math.sqrt(vx * vx + vy * vy + vz * vz);
+  if (len < 1e-6) return false;
+  const dot = vx * gx + vy * gy + vz * gz;
+  return dot / len >= MIN_GATEWAY_ELEV_SIN;
+}
+
 // Single color for all KDA satellites
 function getDimColor(_inclination: number): THREE.Color {
   return DIM_KDA;
@@ -50,7 +97,6 @@ export default function Satellites() {
   const countRef = useRef(0);
   const colorsRef = useRef<Float32Array | null>(null);
   const colorUpdateRef = useRef(0);
-  const connectedSatelliteIndex = useAppStore((s) => s.connectedSatelliteIndex);
   const altitudeFilter = useAppStore((s) => s.altitudeFilter);
   const { camera } = useThree();
 
@@ -105,7 +151,7 @@ export default function Satellites() {
     const totalCount = tleData.length;
     const allSatrecs = initSatelliteRecords(tleData);
 
-    const now = new Date();
+    const now = getSimulationDate();
 
     // Propagate all satellites once to get altitudes (used for both
     // the full catalog snapshot and the altitude filter).
@@ -191,34 +237,6 @@ export default function Satellites() {
     useAppStore.getState().setSatellitesLoaded(true);
   }, [tleData, altitudeFilter, mesh]);
 
-  // Update connected satellite color
-  const prevConnectedRef = useRef<number | null>(null);
-  useEffect(() => {
-    const colors = colorsRef.current;
-    const mesh = meshRef.current;
-    if (!colors || !mesh || !mesh.instanceColor) return;
-
-    if (prevConnectedRef.current !== null) {
-      const pi = prevConnectedRef.current * 3;
-      const inclinations = getInclinationsArray();
-      const inc = inclinations ? inclinations[prevConnectedRef.current] : 53;
-      const dim = getDimColor(inc);
-      colors[pi] = dim.r;
-      colors[pi + 1] = dim.g;
-      colors[pi + 2] = dim.b;
-    }
-
-    if (connectedSatelliteIndex !== null) {
-      const ci = connectedSatelliteIndex * 3;
-      colors[ci] = BRIGHT_COLOR.r;
-      colors[ci + 1] = BRIGHT_COLOR.g;
-      colors[ci + 2] = BRIGHT_COLOR.b;
-    }
-
-    (mesh.instanceColor as THREE.InstancedBufferAttribute).needsUpdate = true;
-    prevConnectedRef.current = connectedSatelliteIndex;
-  }, [connectedSatelliteIndex]);
-
   // Update connected satellite orbital data
   const orbitalUpdateRef = useRef(0);
   useFrame(() => {
@@ -229,7 +247,7 @@ export default function Satellites() {
     const idx = useAppStore.getState().connectedSatelliteIndex;
     const satrecs = satrecsRef.current;
     if (idx !== null && satrecs[idx]) {
-      const data = propagateSingle(satrecs[idx], new Date());
+      const data = propagateSingle(satrecs[idx], getSimulationDate());
       setConnectedOrbitalData(data);
     } else {
       setConnectedOrbitalData(null);
@@ -246,9 +264,8 @@ export default function Satellites() {
     if (!satrecs.length || !positions || !mesh || count === 0) return;
 
     const colors = colorsRef.current;
-    const connectedIdx = useAppStore.getState().connectedSatelliteIndex;
 
-    const now = new Date();
+    const now = getSimulationDate();
     const batchSize = Math.ceil(count / NUM_BATCHES);
     const batchIdx = batchIndexRef.current;
     const startIdx = batchIdx * batchSize;
@@ -310,12 +327,19 @@ export default function Satellites() {
       const boreZ = boresightDir.z;
 
       for (let i = 0; i < count; i++) {
-        if (i === connectedIdx) continue;
-
         const idx = i * 3;
+        const ci = i * 3;
         const x = positions[idx];
         const y = positions[idx + 1];
         const z = positions[idx + 2];
+
+        const hasGroundLink = hasEstablishedGatewayDownlink(x, y, z);
+        if (hasGroundLink) {
+          colors[ci] = BRIGHT_COLOR.r;
+          colors[ci + 1] = BRIGHT_COLOR.g;
+          colors[ci + 2] = BRIGHT_COLOR.b;
+          continue;
+        }
 
         const dx = x - DISH_POS.x;
         const dy = y - DISH_POS.y;
@@ -329,7 +353,6 @@ export default function Satellites() {
 
           const sdx = dx / dLen, sdy = dy / dLen, sdz = dz / dLen;
           const bDot = sdx * boreX + sdy * boreY + sdz * boreZ;
-          const ci = i * 3;
           if (operational && bDot > MAX_STEER_COS) {
             colors[ci] = CONE_COLOR.r;
             colors[ci + 1] = CONE_COLOR.g;

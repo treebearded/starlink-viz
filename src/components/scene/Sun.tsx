@@ -5,6 +5,7 @@ import { useFrame, useThree, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { getSunDirection } from '@/lib/utils/astronomy';
+import { getSimulationDate } from '@/lib/sim-time';
 
 const SUN_DISTANCE = 50;
 const UPDATE_INTERVAL = 2; // seconds
@@ -40,7 +41,7 @@ export default function Sun() {
   const coreSpriteRef = useRef<THREE.Sprite>(null);
   const glowSpriteRef = useRef<THREE.Sprite>(null);
   const elapsedRef = useRef(0);
-  const sunDirRef = useRef(getSunDirection(new Date()));
+  const sunDirRef = useRef(getSunDirection(getSimulationDate()));
   const { scene } = useThree();
 
   const glowTexture = useMemo(() => createGlowTexture(), []);
@@ -71,7 +72,7 @@ export default function Sun() {
     elapsedRef.current += delta;
     if (elapsedRef.current >= UPDATE_INTERVAL) {
       elapsedRef.current = 0;
-      sunDirRef.current = getSunDirection(new Date());
+      sunDirRef.current = getSunDirection(getSimulationDate());
     }
 
     const sunPos = sunDirRef.current.clone().multiplyScalar(SUN_DISTANCE);

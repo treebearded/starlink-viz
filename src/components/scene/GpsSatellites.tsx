@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import * as satellite from 'satellite.js';
 import type { TLEData } from '@/lib/satellites/tle-fetcher';
+import { getSimulationDate } from '@/lib/sim-time';
 
 const GPS_COLOR = new THREE.Color('#44ff44');
 const tempObject = new THREE.Object3D();
@@ -93,7 +94,7 @@ export default function GpsSatellites() {
     const count = countRef.current;
     if (!satrecs.length || !mesh || !positions || count === 0) return;
 
-    const now = new Date();
+    const now = getSimulationDate();
     const gmst = satellite.gstime(now);
 
     for (let i = 0; i < count; i++) {

@@ -132,8 +132,13 @@ export function useWebSocket(): UseWebSocketReturn {
       reconnectTimeoutRef.current = setTimeout(connect, delay);
     };
 
-    ws.onerror = (err) => {
-      console.error('[WS] Error:', err);
+    ws.onerror = (event) => {
+      // Browser passes a generic Event; logging it shows `{}`. Log actionable context instead.
+      console.warn('[WS] socket error (will retry if closed)', {
+        url: wsUrl,
+        readyState: ws.readyState,
+        type: event?.type ?? 'error',
+      });
     };
 
     ws.onmessage = handleMessage;

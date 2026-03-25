@@ -104,20 +104,27 @@ export default function GroundStationLinks() {
     const addEvent = useTelemetryStore.getState().addEvent;
     const prev = prevLinksRef.current;
 
+    const recordConnect = useTelemetryStore.getState().recordSimulatedGatewayConnect;
+
     // AOS: links that are new (in current but not in previous)
     for (const key of currentLinks) {
       if (!prev.has(key)) {
-        const [satIdx, gsName] = [parseInt(key.split('-')[0]), key.split('-').slice(1).join('-')];
-        const satName = getSatelliteName(satIdx);
+        const sep = key.indexOf('-');
+        const satIdx = sep >= 0 ? parseInt(key.slice(0, sep), 10) : NaN;
+        const gsName = sep >= 0 ? key.slice(sep + 1) : key;
+        const satName = Number.isFinite(satIdx) ? getSatelliteName(satIdx) : '?';
         addEvent({ timestamp: Date.now(), message: `AOS: ${satName} ↔ ${gsName}`, type: 'success' });
+        recordConnect();
       }
     }
 
     // LOS: links that disappeared (in previous but not in current)
     for (const key of prev) {
       if (!currentLinks.has(key)) {
-        const [satIdx, gsName] = [parseInt(key.split('-')[0]), key.split('-').slice(1).join('-')];
-        const satName = getSatelliteName(satIdx);
+        const sep = key.indexOf('-');
+        const satIdx = sep >= 0 ? parseInt(key.slice(0, sep), 10) : NaN;
+        const gsName = sep >= 0 ? key.slice(sep + 1) : key;
+        const satName = Number.isFinite(satIdx) ? getSatelliteName(satIdx) : '?';
         addEvent({ timestamp: Date.now(), message: `LOS: ${satName} ↔ ${gsName}`, type: 'warning' });
       }
     }
