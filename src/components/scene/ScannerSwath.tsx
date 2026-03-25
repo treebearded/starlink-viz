@@ -5,12 +5,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSatrecs, getSatelliteCount, getPositionsArray } from '@/lib/satellites/satellite-store';
 import { propagateCartesian } from '@/lib/satellites/propagator';
+import { ARVAKER_SWATH_GLOBE_UNITS } from '@/lib/config';
+import { getSimulationNowMs } from '@/lib/sim-time';
 
 const MAX_SATS = 10;
 const TRAIL_POINTS = 100;
 const TRAIL_DURATION_S = 15 * 60; // 15 mins
 const TRAIL_UPDATE_MS = 2000;
-const SWATH_WIDTH = 0.06; // Width of the scanned area
+const SWATH_WIDTH = ARVAKER_SWATH_GLOBE_UNITS;
 
 const CONE_COLOR = new THREE.Color('#00bbff');
 
@@ -94,7 +96,7 @@ export default function ScannerSwath() {
     const numSats = Math.min(count, MAX_SATS);
 
     // Update Cones smoothly
-    const nowMs = Date.now();
+    const nowMs = getSimulationNowMs();
     for (let s = 0; s < numSats; s++) {
       const mesh = coneMeshes[s];
       // Propagate every frame instead of using batched 'positions' array
@@ -119,7 +121,7 @@ export default function ScannerSwath() {
     }
 
     // Update Swaths periodically
-    const currentMs = Date.now();
+    const currentMs = getSimulationNowMs();
 
       for (let s = 0; s < numSats; s++) {
         const mesh = swathMeshes[s];

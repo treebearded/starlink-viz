@@ -21,6 +21,10 @@ const startTime = Date.now();
 let statusInterval: ReturnType<typeof setInterval> | null = null;
 let historyInterval: ReturnType<typeof setInterval> | null = null;
 
+/** Matches client `demoMode`: `demo` = simulated maritime + telemetry, `live` = real dish focus */
+let clientUiMode: 'demo' | 'live' =
+  process.env.DEMO_MODE === 'true' ? 'demo' : process.env.DEMO_MODE === 'false' ? 'live' : 'live';
+
 function pollStatus(): void {
   const elapsed = Date.now() - startTime;
   const status = generateMockStatus(elapsed);
@@ -40,13 +44,33 @@ async function main() {
   await app.prepare();
 
   const server = createServer(async (req, res) => {
-    if (req.url === '/api/mode' && req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ mode: 'demo' }));
-      return;
+    const parsedUrl = parse(req.url || '/', true);
+
+    if (parsedUrl.pathname === '/api/mode') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ mode: clientUiMode }));
+        return;
+      }
+      if (req.method === 'POST') {
+        const chunks: Buffer[] = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          try {
+            const raw = Buffer.concat(chunks).toString();
+            const body = raw ? JSON.parse(raw) : {};
+            clientUiMode = body.mode === 'live' ? 'live' : 'demo';
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ mode: clientUiMode }));
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+          }
+        });
+        return;
+      }
     }
 
-    const parsedUrl = parse(req.url || '/', true);
     handle(req, res, parsedUrl);
   });
 

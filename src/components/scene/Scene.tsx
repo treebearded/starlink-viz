@@ -8,6 +8,7 @@ import SceneSetup from './SceneSetup';
 import Satellites from './Satellites';
 import SatelliteTrails from './SatelliteTrails';
 import ScannerSwath from './ScannerSwath';
+import DemoMaritimeLayer from './DemoMaritimeLayer';
 import DishMarker from './DishMarker';
 import GroundStations from './GroundStations';
 import GroundStationLinks from './GroundStationLinks';
@@ -32,6 +33,7 @@ export default function Scene() {
       <Satellites />
       <SatelliteTrails />
       <ScannerSwath />
+      <DemoMaritimeLayer />
       <GpsSatellites />
       <DishMarker />
       <GroundStations />
