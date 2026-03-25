@@ -42,7 +42,7 @@ export default function ConstellationPanel() {
   const [satellites, setSatellites] = useState<SatStatus[]>([]);
   const tleLastFetched = useAppStore((s) => s.tleLastFetched);
   const wsConnected = useAppStore((s) => s.wsConnected);
-  const demoMode = useAppStore((s) => s.demoMode);
+  const speedup10x = useAppStore((s) => s.speedup10x);
 
   const computeStatus = useCallback(() => {
     const count = getSatelliteCount();
@@ -117,8 +117,8 @@ export default function ConstellationPanel() {
 
       {/* Status indicators */}
       <div className="flex items-center gap-3 text-[10px] text-white/50 mb-3">
-        <span className={demoMode ? 'text-yellow-400' : 'text-cyan-400/70'}>
-          {demoMode ? 'SIM' : 'LIVE'}
+        <span className={speedup10x ? 'text-yellow-400' : 'text-cyan-400/70'}>
+          {speedup10x ? '10x' : '1x'}
         </span>
         <span className="text-white/20">|</span>
         <span className={formatTleAge(tleLastFetched) === 'stale' ? 'text-red-400' : ''}>

@@ -1,32 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { setSimulationScale } from '@/lib/sim-time';
 import { useAppStore } from '@/stores/app-store';
 
 export default function ViewControls() {
   const autoRotate = useAppStore((s) => s.autoRotate);
   const setAutoRotate = useAppStore((s) => s.setAutoRotate);
-  const altitudeFilter = useAppStore((s) => s.altitudeFilter);
-  const setAltitudeFilter = useAppStore((s) => s.setAltitudeFilter);
   const focusDish = useAppStore((s) => s.focusDish);
-  const demoMode = useAppStore((s) => s.demoMode);
-  const [switching, setSwitching] = useState(false);
+  const speedup10x = useAppStore((s) => s.speedup10x);
+  const setSpeedup10x = useAppStore((s) => s.setSpeedup10x);
+  const hideAisVessels = useAppStore((s) => s.hideAisVessels);
+  const setHideAisVessels = useAppStore((s) => s.setHideAisVessels);
+  const followMaritimeDetections = useAppStore((s) => s.followMaritimeDetections);
+  const setFollowMaritimeDetections = useAppStore((s) => s.setFollowMaritimeDetections);
 
-  const toggleMode = async () => {
-    setSwitching(true);
-    try {
-      const res = await fetch('/api/mode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: demoMode ? 'live' : 'demo' }),
-      });
-      const data = await res.json();
-      const isDemo = data.mode === 'demo';
-      useAppStore.getState().setDemoMode(isDemo);
-    } catch {
-      // Will be reported via event log
-    }
-    setSwitching(false);
+  const toggleSpeed = () => {
+    const next = !speedup10x;
+    setSpeedup10x(next);
+    setSimulationScale(next ? 10 : 1);
   };
 
   return (
@@ -35,29 +26,80 @@ export default function ViewControls() {
         Controls
       </div>
 
-      {/* Demo/Live toggle */}
+      {/* 1x/10x speed toggle */}
       <button
-        onClick={toggleMode}
-        disabled={switching}
+        onClick={toggleSpeed}
         className="flex items-center gap-2 w-full text-left mb-2 group"
       >
         <div
           className={`w-7 h-3.5 rounded-full transition-colors duration-200 flex items-center ${
-            !demoMode ? 'bg-green-500/40 justify-end' : 'bg-yellow-500/40 justify-start'
+            speedup10x ? 'bg-yellow-500/40 justify-end' : 'bg-cyan-500/35 justify-start'
           }`}
         >
           <div
             className={`w-2.5 h-2.5 rounded-full mx-0.5 transition-colors duration-200 ${
-              !demoMode ? 'bg-green-400' : 'bg-yellow-400'
+              speedup10x ? 'bg-yellow-400' : 'bg-cyan-400'
             }`}
           />
         </div>
         <div>
           <span className="text-[11px] text-white/70 group-hover:text-white/90 transition-colors">
-            {switching ? 'Switching...' : demoMode ? 'Demo' : 'Live'}
+            {speedup10x ? '10x Simulation Speed' : '1x Simulation Speed'}
           </span>
           <div className="text-[9px] text-white/45 leading-tight">
-            {demoMode ? 'Simulated telemetry' : 'Real dish telemetry'}
+            Accelerates orbital motion, scanner passes, and vessel tracks
+          </div>
+        </div>
+      </button>
+
+      {/* Hide cooperative AIS traffic */}
+      <button
+        onClick={() => setHideAisVessels(!hideAisVessels)}
+        className="flex items-center gap-2 w-full text-left mb-2 group"
+      >
+        <div
+          className={`w-7 h-3.5 rounded-full transition-colors duration-200 flex items-center ${
+            hideAisVessels ? 'bg-amber-500/40 justify-end' : 'bg-cyan-500/35 justify-start'
+          }`}
+        >
+          <div
+            className={`w-2.5 h-2.5 rounded-full mx-0.5 transition-colors duration-200 ${
+              hideAisVessels ? 'bg-amber-400' : 'bg-cyan-400'
+            }`}
+          />
+        </div>
+        <div>
+          <span className="text-[11px] text-white/70 group-hover:text-white/90 transition-colors">
+            Hide AIS traffic
+          </span>
+          <div className="text-[9px] text-white/45 leading-tight">
+            Dark vessels still appear after detection
+          </div>
+        </div>
+      </button>
+
+      {/* Maritime camera follow (optional) */}
+      <button
+        onClick={() => setFollowMaritimeDetections(!followMaritimeDetections)}
+        className="flex items-center gap-2 w-full text-left mb-2 group"
+      >
+        <div
+          className={`w-7 h-3.5 rounded-full transition-colors duration-200 flex items-center ${
+            followMaritimeDetections ? 'bg-fuchsia-500/40 justify-end' : 'bg-cyan-500/35 justify-start'
+          }`}
+        >
+          <div
+            className={`w-2.5 h-2.5 rounded-full mx-0.5 transition-colors duration-200 ${
+              followMaritimeDetections ? 'bg-fuchsia-400' : 'bg-cyan-400'
+            }`}
+          />
+        </div>
+        <div>
+          <span className="text-[11px] text-white/70 group-hover:text-white/90 transition-colors">
+            Follow dark detections
+          </span>
+          <div className="text-[9px] text-white/45 leading-tight">
+            Orbit the globe to the vessel side and rotate; stops when none under the beam
           </div>
         </div>
       </button>
@@ -83,30 +125,6 @@ export default function ViewControls() {
             Rotate
           </span>
           <div className="text-[9px] text-white/45 leading-tight">Auto-rotate the globe</div>
-        </div>
-      </button>
-
-      {/* Altitude filter toggle */}
-      <button
-        onClick={() => setAltitudeFilter(!altitudeFilter)}
-        className="flex items-center gap-2 w-full text-left mb-2 group"
-      >
-        <div
-          className={`w-7 h-3.5 rounded-full transition-colors duration-200 flex items-center ${
-            altitudeFilter ? 'bg-cyan-500/40 justify-end' : 'bg-white/10 justify-start'
-          }`}
-        >
-          <div
-            className={`w-2.5 h-2.5 rounded-full mx-0.5 transition-colors duration-200 ${
-              altitudeFilter ? 'bg-cyan-400' : 'bg-white/40'
-            }`}
-          />
-        </div>
-        <div>
-          <span className="text-[11px] text-white/70 group-hover:text-white/90 transition-colors">
-            Operational only
-          </span>
-          <div className="text-[9px] text-white/45 leading-tight">Operational altitude filtering</div>
         </div>
       </button>
 

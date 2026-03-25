@@ -3,7 +3,13 @@
 const ITEMS: { color: string; label: string; desc: string; opacity?: number }[] = [
   { color: '#00bbff', label: 'KDA satellite', desc: 'N3X constellation (ARVAKER)' },
   { color: '#dd55ff', label: 'In view cone', desc: 'Satellite visible from observer' },
-  { color: '#ff3366', label: 'Connected', desc: 'Nearest visible satellite' },
+  {
+    color: '#ff3366',
+    label: 'KSAT downlink',
+    desc: 'Nearest operational gateway sees the sat above ~8° elevation (routing-style)',
+  },
+  { color: '#33ddaa', label: 'AIS vessel', desc: 'Visible cooperative traffic' },
+  { color: '#7f1d1d', label: 'Dark vessel', desc: 'No AIS, detected by ARVAKER' },
   { color: '#ff9933', label: 'KSAT station', desc: 'Ground station' },
   { color: '#44ff44', label: 'GPS', desc: 'Navigation constellation (MEO)' },
 ];

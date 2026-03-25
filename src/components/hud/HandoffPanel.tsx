@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useHandoff } from '@/hooks/useHandoff';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAppStore } from '@/stores/app-store';
+import { useTelemetryStore } from '@/stores/telemetry-store';
 import { getFullCatalog } from '@/lib/satellites/satellite-store';
 import { GROUND_STATIONS } from '@/lib/satellites/ground-stations';
 import { isOperationalAltitude } from '@/lib/config';
@@ -22,33 +22,23 @@ function formatTleAge(timestamp: number | null): string {
 }
 
 export default function HandoffPanel() {
-  const { isHandingOff, handoffProgress } = useHandoff();
-  const [handoffCount, setHandoffCount] = useState(0);
-  const [lastHandoffTime, setLastHandoffTime] = useState<number | null>(null);
-  const wasHandingOffRef = useRef(false);
-  const seenSatellitesRef = useRef(new Set<number>());
-  const [uniqueSatCount, setUniqueSatCount] = useState(0);
-  const connectedSatelliteIndex = useAppStore((s) => s.connectedSatelliteIndex);
-  const demoMode = useAppStore((s) => s.demoMode);
+  const speedup10x = useAppStore((s) => s.speedup10x);
   const tleLastFetched = useAppStore((s) => s.tleLastFetched);
   const wsConnected = useAppStore((s) => s.wsConnected);
+  const events = useTelemetryStore((s) => s.events);
+  const connectCount = useTelemetryStore((s) => s.simulatedGatewayConnectCount);
+  const totalDataMb = useTelemetryStore((s) => s.simulatedCollectedDataMb);
+  const lastConnectTime = useTelemetryStore((s) => s.lastSimulatedGatewayConnectAt);
 
-  // Track unique satellites seen
-  useEffect(() => {
-    if (connectedSatelliteIndex !== null) {
-      seenSatellitesRef.current.add(connectedSatelliteIndex);
-      setUniqueSatCount(seenSatellitesRef.current.size);
-    }
-  }, [connectedSatelliteIndex]);
+  const darkVesselDetectedCount = useMemo(
+    () => events.filter((e) => e.message.startsWith('ARVAKER: Dark vessel detected')).length,
+    [events]
+  );
 
-  // Track handoff completion
-  useEffect(() => {
-    if (wasHandingOffRef.current && !isHandingOff) {
-      setHandoffCount((c) => c + 1);
-      setLastHandoffTime(Date.now());
-    }
-    wasHandingOffRef.current = isHandingOff;
-  }, [isHandingOff]);
+  const formatCollectedData = (mb: number): string => {
+    if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+    return `${mb.toFixed(1)} MB`;
+  };
 
   const [totalSats, setTotalSats] = useState(0);
   const [totalOps, setTotalOps] = useState(0);
@@ -89,8 +79,8 @@ export default function HandoffPanel() {
 
       {/* Connection health indicators */}
       <div className="flex items-center gap-3 text-[10px] text-white/50 mb-2">
-        <span className={demoMode ? 'text-yellow-400' : 'text-cyan-400/70'} title={demoMode ? 'Using simulated telemetry' : 'Connected to dish telemetry'}>
-          {demoMode ? 'DEMO' : 'LIVE'}
+        <span className={speedup10x ? 'text-yellow-400' : 'text-cyan-400/70'} title={speedup10x ? 'Simulation speed set to 10x' : 'Simulation speed set to 1x'}>
+          {speedup10x ? '10x' : '1x'}
         </span>
         <span className="text-white/20">|</span>
         <span className={tleAge === 'stale' ? 'text-red-400' : ''} title="Age of Two-Line Element orbital data">
@@ -127,44 +117,35 @@ export default function HandoffPanel() {
 
       <hr className="hud-divider my-2" />
 
-      {/* Handoff stats */}
+      {/* Collected data stats */}
       <div className="flex items-center gap-2 mb-1.5">
         <div className="text-[10px] uppercase tracking-[0.15em] text-cyan-400/60">
-          Handoff
+          Collected data
         </div>
-        {isHandingOff && (
-          <span className="text-[10px] uppercase tracking-wider text-fuchsia-400 animate-pulse font-semibold">
-            Active
-          </span>
-        )}
       </div>
 
-      {isHandingOff && (
-        <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-2">
-          <div
-            className="h-full rounded-full transition-all duration-100"
-            style={{
-              width: `${handoffProgress * 100}%`,
-              backgroundColor: '#e879f9',
-              boxShadow: '0 0 8px rgba(232, 121, 249, 0.6)',
-            }}
-          />
-        </div>
-      )}
-
       <div className="flex justify-between items-baseline mb-1">
-        <span className="text-[11px] text-white/50">Last handoff</span>
-        <span className="text-[11px] tabular-nums text-white/60">
-          {lastHandoffTime ? formatTime(lastHandoffTime) : '---'}
+        <span className="text-[11px] text-white/50">Total data</span>
+        <span className="text-[11px] tabular-nums text-cyan-300">
+          {formatCollectedData(totalDataMb)}
         </span>
       </div>
       <div className="flex justify-between items-baseline mb-1">
+        <span className="text-[11px] text-white/50">Last GS connect</span>
+        <span className="text-[11px] tabular-nums text-white/60">
+          {lastConnectTime ? formatTime(lastConnectTime) : '---'}
+        </span>
+      </div>
+      <div
+        className="flex justify-between items-baseline mb-1"
+        title="Each increment is a satellite–ground station link appearing (AOS), with a random 50–100 MB payload."
+      >
         <span className="text-[11px] text-white/50">Count</span>
-        <span className="text-[11px] tabular-nums text-white/60">{handoffCount}</span>
+        <span className="text-[11px] tabular-nums text-white/60">{connectCount}</span>
       </div>
       <div className="flex justify-between items-baseline">
-        <span className="text-[11px] text-white/50">Unique satellites</span>
-        <span className="text-[11px] tabular-nums text-white/60">{uniqueSatCount}</span>
+        <span className="text-[11px] text-white/50">Dark vessels detected</span>
+        <span className="text-[11px] tabular-nums text-white/60">{darkVesselDetectedCount}</span>
       </div>
     </div>
   );

@@ -20,10 +20,24 @@ interface GpsTooltipData {
   y: number;
 }
 
+interface VesselTooltipData {
+  type: 'ais' | 'dark';
+  name: string;
+  mmsi: string;
+  position: string;
+  speedKn: string;
+  courseDeg: string;
+  trackNm: string;
+  trackDuration: string;
+  x: number;
+  y: number;
+}
+
 export default function SatelliteTooltipOverlay() {
   const [tooltip, setTooltip] = useState<TooltipData | null>(null);
   const [gsTooltip, setGsTooltip] = useState<GSTooltipData | null>(null);
   const [gpsTooltip, setGpsTooltip] = useState<GpsTooltipData | null>(null);
+  const [vesselTooltip, setVesselTooltip] = useState<VesselTooltipData | null>(null);
 
   useEffect(() => {
     const satHandler = (e: Event) => {
@@ -35,13 +49,18 @@ export default function SatelliteTooltipOverlay() {
     const gpsHandler = (e: Event) => {
       setGpsTooltip((e as CustomEvent<GpsTooltipData | null>).detail);
     };
+    const vesselHandler = (e: Event) => {
+      setVesselTooltip((e as CustomEvent<VesselTooltipData | null>).detail);
+    };
     window.addEventListener('satellite-tooltip', satHandler);
     window.addEventListener('gs-tooltip', gsHandler);
     window.addEventListener('gps-satellite-tooltip', gpsHandler);
+    window.addEventListener('vessel-tooltip', vesselHandler);
     return () => {
       window.removeEventListener('satellite-tooltip', satHandler);
       window.removeEventListener('gs-tooltip', gsHandler);
       window.removeEventListener('gps-satellite-tooltip', gpsHandler);
+      window.removeEventListener('vessel-tooltip', vesselHandler);
     };
   }, []);
 
@@ -115,6 +134,35 @@ export default function SatelliteTooltipOverlay() {
             <div className="text-[var(--color-text-dim)]">
               Gateway{gsTooltip.status === 'planned' ? ' — Planned' : ' — Operational'}
             </div>
+          </div>
+        </div>
+      )}
+
+      {vesselTooltip && (
+        <div
+          className="fixed z-50 pointer-events-none"
+          style={{
+            left: vesselTooltip.x + 12,
+            top: vesselTooltip.y - 20,
+            transform: 'translateY(-100%)',
+          }}
+        >
+          <div className="hud-panel px-3 py-2 text-[11px] leading-relaxed min-w-[220px]">
+            <div className="font-semibold text-xs mb-1" style={{ color: vesselTooltip.type === 'dark' ? '#b91c1c' : '#33ddaa' }}>
+              {vesselTooltip.type === 'dark' ? 'Dark Vessel' : vesselTooltip.name}
+            </div>
+            {vesselTooltip.type === 'ais' && (
+              <div className="text-[var(--color-text-dim)]">MMSI: {vesselTooltip.mmsi}</div>
+            )}
+            <div className="text-[var(--color-text-dim)]">Pos: {vesselTooltip.position}</div>
+            <div className="text-[var(--color-text-dim)]">
+              COG/SOG: {vesselTooltip.courseDeg}° / {vesselTooltip.speedKn} kn
+            </div>
+            {vesselTooltip.type === 'dark' && (
+              <div className="text-[var(--color-text-dim)]">
+                Track: {vesselTooltip.trackNm} nm over {vesselTooltip.trackDuration}
+              </div>
+            )}
           </div>
         </div>
       )}
