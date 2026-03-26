@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DISH_POS } from '@/lib/utils/dish-frame';
 
+/** Kongsberg mission-control reference point on the globe (surface). */
 export function getDishPosition(): THREE.Vector3 {
   return new THREE.Vector3(DISH_POS.x, DISH_POS.y, DISH_POS.z);
 }
@@ -19,7 +20,7 @@ export default function DishMarker() {
   const material = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#00ffff'),
+        color: new THREE.Color('#e8c066'),
         transparent: true,
         opacity: 1.0,
       }),
@@ -32,9 +33,9 @@ export default function DishMarker() {
     canvas.height = 64;
     const ctx = canvas.getContext('2d')!;
     const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, 'rgba(0, 255, 255, 0.8)');
-    gradient.addColorStop(0.4, 'rgba(0, 255, 255, 0.3)');
-    gradient.addColorStop(1, 'rgba(0, 255, 255, 0)');
+    gradient.addColorStop(0, 'rgba(232, 192, 102, 0.85)');
+    gradient.addColorStop(0.4, 'rgba(232, 192, 102, 0.35)');
+    gradient.addColorStop(1, 'rgba(232, 192, 102, 0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
 

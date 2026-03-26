@@ -65,6 +65,73 @@ export function azElToDirection(azDeg: number, elDeg: number): { x: number; y: n
   };
 }
 
+/** Reusable temps for ground-station-relative az/el (avoid allocations in useFrame). */
+const _gsUp = { x: 0, y: 0, z: 0 };
+const _gsEast = { x: 0, y: 0, z: 0 };
+const _gsNorth = { x: 0, y: 0, z: 0 };
+
+/**
+ * Azimuth / elevation (degrees) from a point on the unit globe (e.g. KSAT site)
+ * toward a target in space (e.g. satellite). Uses local east/north/up at the site.
+ */
+export function computeAzElFromGroundStation(
+  gsX: number,
+  gsY: number,
+  gsZ: number,
+  targetX: number,
+  targetY: number,
+  targetZ: number
+): { az: number; el: number } {
+  let lenU = Math.sqrt(gsX * gsX + gsY * gsY + gsZ * gsZ);
+  if (lenU < 1e-10) return { az: 0, el: 0 };
+  _gsUp.x = gsX / lenU;
+  _gsUp.y = gsY / lenU;
+  _gsUp.z = gsZ / lenU;
+
+  // East = worldUp × surfaceNormal, worldUp = (0,1,0)
+  _gsEast.x = 1 * _gsUp.z - 0 * _gsUp.y;
+  _gsEast.y = 0 * _gsUp.x - 0 * _gsUp.z;
+  _gsEast.z = 0 * _gsUp.y - 1 * _gsUp.x;
+  let eLen = Math.sqrt(_gsEast.x * _gsEast.x + _gsEast.y * _gsEast.y + _gsEast.z * _gsEast.z);
+  if (eLen < 1e-10) {
+    _gsEast.x = 1;
+    _gsEast.y = 0;
+    _gsEast.z = 0;
+  } else {
+    _gsEast.x /= eLen;
+    _gsEast.y /= eLen;
+    _gsEast.z /= eLen;
+  }
+
+  _gsNorth.x = _gsUp.y * _gsEast.z - _gsUp.z * _gsEast.y;
+  _gsNorth.y = _gsUp.z * _gsEast.x - _gsUp.x * _gsEast.z;
+  _gsNorth.z = _gsUp.x * _gsEast.y - _gsUp.y * _gsEast.x;
+
+  const dx = targetX - gsX;
+  const dy = targetY - gsY;
+  const dz = targetZ - gsZ;
+  const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (len < 1e-10) return { az: 0, el: 90 };
+
+  const dirX = dx / len;
+  const dirY = dy / len;
+  const dirZ = dz / len;
+
+  const sinEl = dirX * _gsUp.x + dirY * _gsUp.y + dirZ * _gsUp.z;
+  const el = (Math.asin(Math.max(-1, Math.min(1, sinEl))) * 180) / Math.PI;
+
+  const hx = dirX - sinEl * _gsUp.x;
+  const hy = dirY - sinEl * _gsUp.y;
+  const hz = dirZ - sinEl * _gsUp.z;
+
+  const eastDot = hx * _gsEast.x + hy * _gsEast.y + hz * _gsEast.z;
+  const northDot = hx * _gsNorth.x + hy * _gsNorth.y + hz * _gsNorth.z;
+  let az = (Math.atan2(eastDot, northDot) * 180) / Math.PI;
+  if (az < 0) az += 360;
+
+  return { az, el };
+}
+
 /**
  * Compute azimuth and elevation (degrees) from dish to a 3D point.
  */

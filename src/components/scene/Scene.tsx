@@ -12,7 +12,9 @@ import DemoMaritimeLayer from './DemoMaritimeLayer';
 import DishMarker from './DishMarker';
 import GroundStations from './GroundStations';
 import GroundStationLinks from './GroundStationLinks';
+import SatelliteDownlinkBeams from './SatelliteDownlinkBeams';
 import ConnectionBeam from './ConnectionBeam';
+import FiberBackhaul from './FiberBackhaul';
 import SatelliteTooltip from './SatelliteTooltip';
 import GpsSatellites from './GpsSatellites';
 import Sun from './Sun';
@@ -38,6 +40,8 @@ export default function Scene() {
       <DishMarker />
       <GroundStations />
       <GroundStationLinks />
+      <SatelliteDownlinkBeams />
+      <FiberBackhaul />
       <ConnectionBeam />
       <SatelliteTooltip />
       <SceneSetup />

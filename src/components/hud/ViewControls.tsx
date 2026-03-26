@@ -130,7 +130,7 @@ export default function ViewControls() {
 
       <hr className="hud-divider my-2" />
 
-      {/* Focus dish button */}
+      {/* Focus Kongsberg / mission control */}
       <button
         onClick={focusDish}
         className="flex items-center gap-2 w-full text-left group"
@@ -149,9 +149,9 @@ export default function ViewControls() {
         </svg>
         <div>
           <span className="text-[11px] text-white/70 group-hover:text-white/90 transition-colors">
-            Center on observer
+            Center on Kongsberg
           </span>
-          <div className="text-[9px] text-white/45 leading-tight">Pan camera to observer location</div>
+          <div className="text-[9px] text-white/45 leading-tight">Pan camera to Kongsberg (mission control)</div>
         </div>
       </button>
       <hr className="hud-divider my-2" />

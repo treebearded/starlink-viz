@@ -1,9 +1,9 @@
 /**
  * Shared configuration for KDA satellite tracker.
- * Single source of truth for observer location and satellite parameters.
+ * Kongsberg coordinates: mission control + fiber backhaul terminus on the globe.
  */
 
-/** Default observer location: Kongsberg, Norway */
+/** Kongsberg, Norway — surface reference for mission control / network visualization */
 export const DISH_LAT_DEG = parseFloat(process.env.NEXT_PUBLIC_DISH_LAT ?? '59.6689');
 export const DISH_LON_DEG = parseFloat(process.env.NEXT_PUBLIC_DISH_LON ?? '9.6517');
 

@@ -12,6 +12,8 @@ let connectedIndex: number | null = null;
 let positionsArray: Float32Array | null = null;
 let connectedOrbitalData: SatelliteOrbitalData | null = null;
 let connectedGroundStation: string | null = null;
+/** Gateways currently receiving from at least one in-range satellite (multi-feed). */
+let activeReceivingGateways: Set<string> = new Set();
 let inclinationsArray: Float32Array | null = null;
 
 // Full (unfiltered) catalog — used for shell stats regardless of altitude filter toggle
@@ -106,6 +108,15 @@ export function setConnectedGroundStation(name: string | null): void {
 /** Get connected ground station name */
 export function getConnectedGroundStation(): string | null {
   return connectedGroundStation;
+}
+
+/** Full set of gateways with an active space-to-ground downlink (any satellite). */
+export function setActiveReceivingGateways(names: Set<string>): void {
+  activeReceivingGateways = names;
+}
+
+export function getActiveReceivingGateways(): ReadonlySet<string> {
+  return activeReceivingGateways;
 }
 
 /** Set the inclinations array */

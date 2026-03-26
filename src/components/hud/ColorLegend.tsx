@@ -2,12 +2,13 @@
 
 const ITEMS: { color: string; label: string; desc: string; opacity?: number }[] = [
   { color: '#00bbff', label: 'KDA satellite', desc: 'N3X constellation (ARVAKER)' },
-  { color: '#dd55ff', label: 'In view cone', desc: 'Satellite visible from observer' },
+  { color: '#dd55ff', label: 'KSAT visibility', desc: 'Satellite above min elevation from at least one gateway' },
   {
     color: '#ff3366',
-    label: 'KSAT downlink',
-    desc: 'Nearest operational gateway sees the sat above ~8° elevation (routing-style)',
+    label: 'Active feeder',
+    desc: 'Space-to-ground link in use for selected ARVAKER pass',
   },
+  { color: '#66ccb3', label: 'Fiber backhaul', desc: 'Gateway → Kongsberg (great-circle overlay)', opacity: 0.9 },
   { color: '#33ddaa', label: 'AIS vessel', desc: 'Visible cooperative traffic' },
   { color: '#7f1d1d', label: 'Dark vessel', desc: 'No AIS, detected by ARVAKER' },
   { color: '#ff9933', label: 'KSAT station', desc: 'Ground station' },

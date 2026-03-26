@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { useAppStore } from '@/stores/app-store';
 import { useTelemetryStore } from '@/stores/telemetry-store';
 import { maritimeDemoFollowRef } from '@/lib/demo/maritime-follow-ref';
-import { getSatrecs, getSatelliteCount } from '@/lib/satellites/satellite-store';
+import { getSatrecs, getSatelliteCount, getSatelliteName } from '@/lib/satellites/satellite-store';
 import { propagateCartesian } from '@/lib/satellites/propagator';
 import {
   createDemoFleet,
@@ -231,10 +231,10 @@ export default function DemoMaritimeLayer() {
     const numSats = Math.min(count, MAX_ARVAKER_SATS, satrecs.length);
     const date = new Date(nowMs);
 
-    const satPositions: { x: number; y: number; z: number }[] = [];
+    const satPositions: { x: number; y: number; z: number; satIdx: number }[] = [];
     for (let s = 0; s < numSats; s++) {
       const p = propagateCartesian(satrecs[s], date);
-      if (p && !(p.x === 0 && p.y === 0 && p.z === 0)) satPositions.push(p);
+      if (p && !(p.x === 0 && p.y === 0 && p.z === 0)) satPositions.push({ x: p.x, y: p.y, z: p.z, satIdx: s });
     }
 
     const inConeNow = new Set<string>();
@@ -253,9 +253,11 @@ export default function DemoMaritimeLayer() {
       const pos = shipSurfacePosition(ship);
       const isDark = darkShipIds.has(ship.id);
       let underCone = false;
+      let detectingSatIdx: number | null = null;
       for (const sp of satPositions) {
         if (isShipInArvakerFootprint(sp, pos, SWATH_WIDTH)) {
           underCone = true;
+          detectingSatIdx = sp.satIdx;
           break;
         }
       }
@@ -265,9 +267,11 @@ export default function DemoMaritimeLayer() {
 
         if (!prevInCone.has(ship.id) && isDark) {
           detectedDark.add(ship.id);
+          const satLabel =
+            detectingSatIdx !== null ? getSatelliteName(detectingSatIdx) : 'unknown spacecraft';
           useTelemetryStore.getState().addEvent({
             timestamp: nowMs,
-            message: `ARVAKER: Dark vessel detected at ${formatLatLonDeg(ship.latRad, ship.lonRad)} — no AIS correlation`,
+            message: `ARVAKER: Dark vessel detected (${satLabel}) at ${formatLatLonDeg(ship.latRad, ship.lonRad)} — no AIS correlation`,
             type: 'warning',
           });
         }
@@ -304,9 +308,11 @@ export default function DemoMaritimeLayer() {
             const est = estimateSogAndCourseDeg(a.lat, a.lon, a.t, b.lat, b.lon, b.t);
             if (est && b.t - a.t >= 2000) {
               tr.vectorLogged = true;
+              const trackSatLabel =
+                detectingSatIdx !== null ? getSatelliteName(detectingSatIdx) : 'unknown spacecraft';
               useTelemetryStore.getState().addEvent({
                 timestamp: nowMs,
-                message: `ARVAKER: Dark track from radar centroid — ~${est.sogKn.toFixed(0)} kn, course ${est.courseDeg.toFixed(0)}°`,
+                message: `ARVAKER: Dark track from radar centroid (${trackSatLabel}) — ~${est.sogKn.toFixed(0)} kn, course ${est.courseDeg.toFixed(0)}°`,
                 type: 'info',
               });
             }

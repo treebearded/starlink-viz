@@ -15,19 +15,15 @@ import {
   setFullCatalog,
 } from '@/lib/satellites/satellite-store';
 import { useAppStore } from '@/stores/app-store';
-import { useTelemetryStore } from '@/stores/telemetry-store';
-import { DISH_POS, azElToDirection } from '@/lib/utils/dish-frame';
-import { MAX_STEERING_DEG, EARTH_RADIUS_KM, MIN_OPERATIONAL_ALT_KM, MAX_OPERATIONAL_ALT_KM, isOperationalAltitude } from '@/lib/config';
+import { EARTH_RADIUS_KM, MIN_GS_ELEVATION_DEG, MIN_OPERATIONAL_ALT_KM, MAX_OPERATIONAL_ALT_KM, isOperationalAltitude } from '@/lib/config';
 import type { SatRec } from '@/lib/satellites/propagator';
 import { getSimulationDate } from '@/lib/sim-time';
 import { GROUND_STATIONS } from '@/lib/satellites/ground-stations';
 import { geodeticToCartesian } from '@/lib/utils/coordinates';
 
-const MAX_STEER_COS = Math.cos((MAX_STEERING_DEG * Math.PI) / 180);
-
 const NUM_BATCHES = 1;
 const DIM_KDA = new THREE.Color('#00bbff');      // KDA satellite color
-const CONE_COLOR = new THREE.Color('#dd55ff');
+const VIS_COLOR = new THREE.Color('#dd55ff');    // Visible from some KSAT (no active feeder)
 const BRIGHT_COLOR = new THREE.Color('#ff3366');
 
 const MIN_OPERATIONAL_ALT = MIN_OPERATIONAL_ALT_KM;
@@ -47,40 +43,21 @@ const OPERATIONAL_GS: { x: number; y: number; z: number }[] = GROUND_STATIONS.fi
   }
 );
 
-/** Minimum elevation at the gateway for a bent-pipe path to count as "established" (not just any site barely seeing the sat). */
-const MIN_GATEWAY_ELEV_DEG = 8;
-const MIN_GATEWAY_ELEV_SIN = Math.sin((MIN_GATEWAY_ELEV_DEG * Math.PI) / 180);
+const MIN_SIN_EL_GS = Math.sin((MIN_GS_ELEVATION_DEG * Math.PI) / 180);
 
-/**
- * True when the satellite would plausibly downlink through its nearest operational
- * gateway: same nearest-KSAT choice as the orange beam, plus a minimum elevation
- * mask at that site. (Checking "any" global station made LEO sats almost always red.)
- */
-function hasEstablishedGatewayDownlink(sx: number, sy: number, sz: number): boolean {
+/** True if any operational gateway has line-of-sight (same mask as `GroundStationLinks`). */
+function isVisibleFromSomeGateway(sx: number, sy: number, sz: number): boolean {
   if (OPERATIONAL_GS.length === 0) return false;
-  let gx = 0;
-  let gy = 0;
-  let gz = 0;
-  let bestD2 = Infinity;
   for (const g of OPERATIONAL_GS) {
     const dx = sx - g.x;
     const dy = sy - g.y;
     const dz = sz - g.z;
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      gx = g.x;
-      gy = g.y;
-      gz = g.z;
-    }
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist < 1e-6) continue;
+    const sinEl = (dx * g.x + dy * g.y + dz * g.z) / dist;
+    if (sinEl > MIN_SIN_EL_GS) return true;
   }
-  const vx = sx - gx;
-  const vy = sy - gy;
-  const vz = sz - gz;
-  const len = Math.sqrt(vx * vx + vy * vy + vz * vz);
-  if (len < 1e-6) return false;
-  const dot = vx * gx + vy * gy + vz * gz;
-  return dot / len >= MIN_GATEWAY_ELEV_SIN;
+  return false;
 }
 
 // Single color for all KDA satellites
@@ -317,14 +294,7 @@ export default function Satellites() {
 
       const inclinations = getInclinationsArray();
 
-      const store = useTelemetryStore.getState();
-      const boresightDir = azElToDirection(
-        store.dishStatus?.antennaBoresightAz ?? -40,
-        store.dishStatus?.antennaBoresightEl ?? 70
-      );
-      const boreX = boresightDir.x;
-      const boreY = boresightDir.y;
-      const boreZ = boresightDir.z;
+      const connectedIdx = useAppStore.getState().connectedSatelliteIndex;
 
       for (let i = 0; i < count; i++) {
         const idx = i * 3;
@@ -333,38 +303,29 @@ export default function Satellites() {
         const y = positions[idx + 1];
         const z = positions[idx + 2];
 
-        const hasGroundLink = hasEstablishedGatewayDownlink(x, y, z);
-        if (hasGroundLink) {
+        if (connectedIdx === i && isVisibleFromSomeGateway(x, y, z)) {
           colors[ci] = BRIGHT_COLOR.r;
           colors[ci + 1] = BRIGHT_COLOR.g;
           colors[ci + 2] = BRIGHT_COLOR.b;
           continue;
         }
 
-        const dx = x - DISH_POS.x;
-        const dy = y - DISH_POS.y;
-        const dz = z - DISH_POS.z;
-        const dLen = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dLen > 0.001) {
-          // Only consider operational satellites for steering cone
-          const posLen = Math.sqrt(x * x + y * y + z * z);
-          const altKm = (posLen - 1) * EARTH_RADIUS_KM;
-          const operational = altKm >= MIN_OPERATIONAL_ALT && altKm <= MAX_OPERATIONAL_ALT;
+        const posLen = Math.sqrt(x * x + y * y + z * z);
+        const altKm = (posLen - 1) * EARTH_RADIUS_KM;
+        const operational = altKm >= MIN_OPERATIONAL_ALT && altKm <= MAX_OPERATIONAL_ALT;
 
-          const sdx = dx / dLen, sdy = dy / dLen, sdz = dz / dLen;
-          const bDot = sdx * boreX + sdy * boreY + sdz * boreZ;
-          if (operational && bDot > MAX_STEER_COS) {
-            colors[ci] = CONE_COLOR.r;
-            colors[ci + 1] = CONE_COLOR.g;
-            colors[ci + 2] = CONE_COLOR.b;
-          } else {
-            const inc = inclinations ? inclinations[i] : 53;
-            const dim = getDimColor(inc);
-            colors[ci] = dim.r;
-            colors[ci + 1] = dim.g;
-            colors[ci + 2] = dim.b;
-          }
+        if (operational && isVisibleFromSomeGateway(x, y, z)) {
+          colors[ci] = VIS_COLOR.r;
+          colors[ci + 1] = VIS_COLOR.g;
+          colors[ci + 2] = VIS_COLOR.b;
+          continue;
         }
+
+        const inc = inclinations ? inclinations[i] : 53;
+        const dim = getDimColor(inc);
+        colors[ci] = dim.r;
+        colors[ci + 1] = dim.g;
+        colors[ci + 2] = dim.b;
       }
 
       (mesh.instanceColor as THREE.InstancedBufferAttribute).needsUpdate = true;

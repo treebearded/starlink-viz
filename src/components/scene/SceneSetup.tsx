@@ -38,7 +38,7 @@ export default function SceneSetup() {
   const autoRotate = useAppStore((s) => s.autoRotate);
   const focusDishRequested = useAppStore((s) => s.focusDishRequested);
 
-  // Focus on dish when requested
+  // Focus on Kongsberg when requested
   useEffect(() => {
     if (focusDishRequested === 0) return;
     const dishPos = getDishPosition();

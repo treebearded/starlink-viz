@@ -28,3 +28,16 @@ export function computeGeometricLatency(
 
   return rttMs + BASE_PROCESSING_RTT_MS;
 }
+
+/**
+ * Bent-pipe RTT (ms): satellite → gateway → satellite (speed of light) plus base processing.
+ * Use when there is no user terminal—only the space–ground feeder link matters.
+ */
+export function computeSatGatewayRTTMs(
+  satPos: { x: number; y: number; z: number },
+  gatewayPos: { x: number; y: number; z: number },
+): number {
+  const dist = distKm(satPos, gatewayPos);
+  const rttMs = (2 * dist) / SPEED_OF_LIGHT_KM_S * 1000;
+  return rttMs + BASE_PROCESSING_RTT_MS;
+}
