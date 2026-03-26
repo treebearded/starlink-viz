@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import HudContainer from '@/components/hud/HudContainer';
 import LoadingScreen from '@/components/LoadingScreen';
 import SatelliteTooltipOverlay from '@/components/SatelliteTooltipOverlay';
-import WebSocketManager from '@/components/WebSocketManager';
+import TelemetrySimulator from '@/components/TelemetrySimulator';
 import { useAppStore } from '@/stores/app-store';
 
 const Scene = dynamic(() => import('@/components/scene/Scene'), {
@@ -58,7 +58,7 @@ export default function Home() {
 
   return (
     <main style={{ width: '100vw', height: '100vh' }}>
-      <WebSocketManager />
+      <TelemetrySimulator />
       <SceneErrorBoundary>
         <Scene />
       </SceneErrorBoundary>

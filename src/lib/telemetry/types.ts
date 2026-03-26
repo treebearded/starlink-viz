@@ -2,16 +2,16 @@ export interface DishStatus {
   deviceId: string;
   hardwareVersion: string;
   softwareVersion: string;
-  state: string; // 'CONNECTED' | 'SEARCHING' | 'BOOTING' | 'UNKNOWN'
-  uptime: number; // seconds
+  state: string;
+  uptime: number;
   snr: number;
-  downlinkThroughput: number; // bytes/s
-  uplinkThroughput: number; // bytes/s
-  popPingLatency: number; // ms
-  popPingDropRate: number; // 0-1
-  obstructionPercentTime: number; // 0-100
-  boresightAzimuth: number; // degrees
-  boresightElevation: number; // degrees
+  downlinkThroughput: number;
+  uplinkThroughput: number;
+  popPingLatency: number;
+  popPingDropRate: number;
+  obstructionPercentTime: number;
+  boresightAzimuth: number;
+  boresightElevation: number;
   gpsSats: number;
   alerts: string[];
 }
