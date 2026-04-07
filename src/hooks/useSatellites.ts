@@ -5,7 +5,8 @@ import { useAppStore } from '@/stores/app-store';
 import type { TLEData } from '@/lib/satellites/tle-fetcher';
 
 const MAX_RETRIES = 3;
-const BASE_DELAY_MS = 1000;
+/** Space retries so we do not hammer `/api/tle` (and CelesTrak) after upstream 503s. */
+const BASE_DELAY_MS = 2500;
 
 interface UseSatellitesReturn {
   tleData: TLEData[] | null;
@@ -32,11 +33,15 @@ export function useSatellites(): UseSatellitesReturn {
       for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
         if (cancelled) return;
 
-        // Exponential backoff delay (skip on first attempt)
+        // Jitter on first hit spreads concurrent tabs; exponential backoff on retries
         if (attempt > 0) {
           const delay = BASE_DELAY_MS * Math.pow(2, attempt - 1);
           console.warn(`[TLE] Retry ${attempt}/${MAX_RETRIES} in ${delay}ms...`);
           await new Promise((resolve) => setTimeout(resolve, delay));
+          if (cancelled) return;
+        } else {
+          const jitter = Math.floor(Math.random() * 400);
+          await new Promise((resolve) => setTimeout(resolve, jitter));
           if (cancelled) return;
         }
 

@@ -37,32 +37,54 @@ export default function GpsSatellites() {
     []
   );
 
-  // Fetch GPS TLE data
+  // Fetch GPS TLE after main TLE route to avoid two simultaneous CelesTrak subrequests on cold start.
   useEffect(() => {
-    fetch('/api/tle-gps')
-      .then((r) => r.json())
-      .then((data: TLEData[]) => {
-        if (!Array.isArray(data)) return;
-        tleRef.current = data;
-        const satrecs = data.map((tle) => satellite.twoline2satrec(tle.line1, tle.line2));
-        satrecsRef.current = satrecs;
-        countRef.current = satrecs.length;
-        positionsRef.current = new Float32Array(satrecs.length * 3);
+    let cancelled = false;
 
-        if (meshRef.current) {
-          meshRef.current.count = satrecs.length;
-          const colors = new Float32Array(satrecs.length * 3);
-          for (let i = 0; i < satrecs.length; i++) {
-            colors[i * 3] = GPS_COLOR.r;
-            colors[i * 3 + 1] = GPS_COLOR.g;
-            colors[i * 3 + 2] = GPS_COLOR.b;
-          }
-          meshRef.current.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+    function applyGpsData(data: TLEData[]) {
+      tleRef.current = data;
+      const satrecs = data.map((tle) => satellite.twoline2satrec(tle.line1, tle.line2));
+      satrecsRef.current = satrecs;
+      countRef.current = satrecs.length;
+      positionsRef.current = new Float32Array(satrecs.length * 3);
+
+      if (meshRef.current) {
+        meshRef.current.count = satrecs.length;
+        const colors = new Float32Array(satrecs.length * 3);
+        for (let i = 0; i < satrecs.length; i++) {
+          colors[i * 3] = GPS_COLOR.r;
+          colors[i * 3 + 1] = GPS_COLOR.g;
+          colors[i * 3 + 2] = GPS_COLOR.b;
         }
+        meshRef.current.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+      }
+      console.log(`Loaded ${satrecs.length} GPS satellites`);
+    }
 
-        console.log(`Loaded ${satrecs.length} GPS satellites`);
-      })
-      .catch((err) => console.error('GPS TLE fetch failed:', err));
+    async function loadGpsWithBackoff() {
+      await new Promise((r) => setTimeout(r, 2200));
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, 3000 * attempt));
+        }
+        try {
+          const r = await fetch('/api/tle-gps');
+          if (!r.ok) throw new Error(String(r.status));
+          const data: TLEData[] = await r.json();
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            applyGpsData(data);
+            return;
+          }
+        } catch (err) {
+          console.error('GPS TLE fetch failed:', err);
+        }
+      }
+    }
+
+    loadGpsWithBackoff();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Mouse hover
