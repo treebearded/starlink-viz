@@ -15,6 +15,7 @@ import GroundStationLinks from './GroundStationLinks';
 import SatelliteDownlinkBeams from './SatelliteDownlinkBeams';
 import ConnectionBeam from './ConnectionBeam';
 import FiberBackhaul from './FiberBackhaul';
+import Thor7Backhaul from './Thor7Backhaul';
 import SatelliteTooltip from './SatelliteTooltip';
 import GpsSatellites from './GpsSatellites';
 import Sun from './Sun';
@@ -42,6 +43,7 @@ export default function Scene() {
       <GroundStationLinks />
       <SatelliteDownlinkBeams />
       <FiberBackhaul />
+      <Thor7Backhaul />
       <ConnectionBeam />
       <SatelliteTooltip />
       <SceneSetup />

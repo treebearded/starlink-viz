@@ -7,6 +7,17 @@
 export const DISH_LAT_DEG = parseFloat(process.env.NEXT_PUBLIC_DISH_LAT ?? '59.6689');
 export const DISH_LON_DEG = parseFloat(process.env.NEXT_PUBLIC_DISH_LON ?? '9.6517');
 
+/**
+ * TrollSat has no subsea fiber; backhaul is GEO Thor-7 to the Tromsø teleport, then fiber like other sites.
+ * Thor-7 (Telenor) sits near 1°W; GEO altitude for visualization and latency.
+ */
+export const TROLLSAT_STATION_NAME = 'TrollSat, Antarctica' as const;
+export const THOR7_RELAY_TELEPORT_NAME = 'Tromsø, Norway' as const;
+export const THOR7_GEO_ALT_KM = 35786;
+export const THOR7_LAT_DEG = 0;
+/** ~1° West orbital slot */
+export const THOR7_LON_DEG = -1;
+
 /** Max electronic beam steering angle from boresight (degrees) */
 export const MAX_STEERING_DEG = 25;
 

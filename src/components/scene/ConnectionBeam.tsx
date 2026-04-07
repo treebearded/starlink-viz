@@ -16,12 +16,13 @@ import { collectActiveReceivingGatewayNames } from '@/lib/satellites/operational
 import { geodeticToCartesian } from '@/lib/utils/coordinates';
 import { GROUND_STATIONS } from '@/lib/satellites/ground-stations';
 import { computeAzElFromGroundStation } from '@/lib/utils/dish-frame';
-import { computeSatGatewayRTTMs } from '@/lib/utils/geometric-latency';
+import { computeFeederRTTWithTrollGeoRelay } from '@/lib/utils/geometric-latency';
 import {
   MIN_GS_ELEVATION_DEG,
   MIN_OPERATIONAL_ALT_KM,
   MAX_OPERATIONAL_ALT_KM,
   EARTH_RADIUS_KM,
+  THOR7_RELAY_TELEPORT_NAME,
 } from '@/lib/config';
 
 function degToRad(deg: number): number {
@@ -36,6 +37,11 @@ const operationalGroundStations: OpGs[] = GROUND_STATIONS.filter((gs) => gs.stat
   const { x, y, z } = geodeticToCartesian(degToRad(gs.lat), degToRad(gs.lon), 0, 1);
   return { name: gs.name, pos: new THREE.Vector3(x, y, z) };
 });
+
+const tromsoRelayStation = operationalGroundStations.find((g) => g.name === THOR7_RELAY_TELEPORT_NAME);
+const tromsoRelayPos = tromsoRelayStation
+  ? { x: tromsoRelayStation.pos.x, y: tromsoRelayStation.pos.y, z: tromsoRelayStation.pos.z }
+  : null;
 
 const _satPos = new THREE.Vector3();
 
@@ -94,9 +100,12 @@ function resolveGatewayPosition(satX: number, satY: number, satZ: number): THREE
     lastOpGsRouteIdx = best.routeIdx;
     const newName = operationalGroundStations[best.routeIdx].name;
     const tel = useTelemetryStore.getState();
-    const newLats = computeSatGatewayRTTMs(
+    const gsPick = operationalGroundStations[best.routeIdx];
+    const newLats = computeFeederRTTWithTrollGeoRelay(
       { x: satX, y: satY, z: satZ },
-      operationalGroundStations[best.routeIdx].pos,
+      gsPick.pos,
+      gsPick.name,
+      tromsoRelayPos,
     );
     if (prevName) {
       const delta = newLats - lastComputedLatencyMs;
@@ -213,8 +222,13 @@ export default function ConnectionBeam() {
       if (positions && lastOpGsRouteIdx >= 0 && lastOpGsRouteIdx < operationalGroundStations.length) {
         const pi = connectedSatelliteIndex * 3;
         const newSatPos = new THREE.Vector3(positions[pi], positions[pi + 1], positions[pi + 2]);
-        const gs = operationalGroundStations[lastOpGsRouteIdx].pos;
-        const newLatency = computeSatGatewayRTTMs(newSatPos, gs);
+        const gsMeta = operationalGroundStations[lastOpGsRouteIdx];
+        const newLatency = computeFeederRTTWithTrollGeoRelay(
+          newSatPos,
+          gsMeta.pos,
+          gsMeta.name,
+          tromsoRelayPos,
+        );
         const delta = newLatency - lastComputedLatencyMs;
         const sign = delta >= 0 ? '+' : '';
         lastComputedLatencyMs = newLatency;
@@ -304,7 +318,14 @@ export default function ConnectionBeam() {
 
     if (now - lastLatencyRef.current > 1000) {
       lastLatencyRef.current = now;
-      const geoLatency = computeSatGatewayRTTMs(_satPos, gsVec);
+      const gsChosen = operationalGroundStations[lastOpGsRouteIdx];
+      if (!gsChosen) return;
+      const geoLatency = computeFeederRTTWithTrollGeoRelay(
+        _satPos,
+        gsVec,
+        gsChosen.name,
+        tromsoRelayPos,
+      );
       lastComputedLatencyMs = geoLatency;
       const store = useTelemetryStore.getState();
       store.setGeometricLatency(geoLatency);

@@ -8,11 +8,17 @@ const ITEMS: { color: string; label: string; desc: string; opacity?: number }[] 
     label: 'Active feeder',
     desc: 'Space-to-ground link in use for selected ARVAKER pass',
   },
-  { color: '#66ccb3', label: 'Fiber backhaul', desc: 'Gateway → Kongsberg (great-circle overlay)', opacity: 0.9 },
+  { color: '#66ccb3', label: 'Fiber backhaul', desc: 'Gateway → Kongsberg (except TrollSat)', opacity: 0.9 },
   { color: '#33ddaa', label: 'AIS vessel', desc: 'Visible cooperative traffic' },
   { color: '#7f1d1d', label: 'Dark vessel', desc: 'No AIS, detected by ARVAKER' },
   { color: '#ff9933', label: 'KSAT station', desc: 'Ground station' },
   { color: '#44ff44', label: 'GPS', desc: 'Navigation constellation (MEO)' },
+  {
+    color: '#9ee5ff',
+    label: 'Thor-7 (GEO)',
+    desc: 'Uplink from TrollSat',
+    opacity: 0.95,
+  },
 ];
 
 export default function ColorLegend() {

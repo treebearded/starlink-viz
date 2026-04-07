@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GROUND_STATIONS } from '@/lib/satellites/ground-stations';
 import { geodeticToCartesian } from '@/lib/utils/coordinates';
-import { DISH_LAT_DEG, DISH_LON_DEG } from '@/lib/config';
+import { DISH_LAT_DEG, DISH_LON_DEG, TROLLSAT_STATION_NAME } from '@/lib/config';
 import { getActiveReceivingGateways } from '@/lib/satellites/satellite-store';
 
 function degToRad(deg: number): number {
@@ -126,7 +126,9 @@ function buildFiberBundle(kongsberg: { x: number; y: number; z: number }): Fiber
   const map = new Map<string, ArcParams>();
   const flowEmitters: THREE.Points[] = [];
   const flowPhases: Float32Array[] = [];
-  const op = GROUND_STATIONS.filter((gs) => gs.status !== 'planned');
+  const op = GROUND_STATIONS.filter(
+    (gs) => gs.status !== 'planned' && gs.name !== TROLLSAT_STATION_NAME,
+  );
 
   for (let idx = 0; idx < op.length; idx++) {
     const gs = op[idx]!;
@@ -191,7 +193,7 @@ function disposeFiberBundle(b: FiberBundle) {
   }
 }
 
-/** Great-circle fiber arcs: lines brighten + particles flow gateway → Kongsberg for every site with an active downlink. */
+/** Great-circle fiber arcs: gateway → Kongsberg for sites with fiber backhaul (excludes TrollSat — see Thor7Backhaul). */
 export default function FiberBackhaul() {
   const kongsberg = useMemo(() => {
     const { x, y, z } = geodeticToCartesian(degToRad(DISH_LAT_DEG), degToRad(DISH_LON_DEG), 0, 1);
